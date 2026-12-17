@@ -15,6 +15,7 @@ jobs:
   Terraform:
     runs-on: ubuntu-latest
     steps:
+    # Checkout the repository and set up Terraform/GCP authentication
     - name: Checkout repository
       uses: actions/checkout@v4
     - name: Set up Terraform
@@ -26,6 +27,8 @@ jobs:
           create_credentials_file: 'true'
           workload_identity_provider: 'projects/1016575016586/locations/global/workloadIdentityPools/cicd-pool/providers/github-provider'
           service_account: 'cicd-service-account@integrated-legal-client-portal.iam.gserviceaccount.com'
+    
+    # Terraform Commands
     - name: Terraform Format
       run: terraform fmt -check
       working-directory: terraform
@@ -47,3 +50,14 @@ jobs:
       env:
         TF_VAR_project_id: ${{ vars.GCP_PROJECT_ID }}
       working-directory: terraform
+    
+    # Run Database Migrations
+    - name: Set up Cloud SDK
+      if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+      uses: google-github-actions/setup-gcloud@v2
+    - name: Run Database Migrations
+      if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+      run: |
+        gcloud run jobs execute db-migrate \
+          --region=us-west1 \
+          --wait
