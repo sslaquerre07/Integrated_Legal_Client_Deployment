@@ -31,7 +31,7 @@ module "frontend" {
 
   image_name     = local.frontend_image
   container_port = { name = "http1", port = 3000 }
-  ingress        = "INGRESS_TRAFFIC_ALL"
+  ingress        = "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"
 
   env_vars = [
     { name = "API_URL", value = module.backend.service_url }
@@ -74,6 +74,15 @@ module "backend" {
 
   vpc_network    = "projects/${var.project_id}/global/networks/${module.cloud_vpc.vpc_name}"
   vpc_subnetwork = module.cloud_vpc.subnets["${var.region}/cloud-run-subnet"]["name"]
+}
+
+module "app_load_balancer" {
+  source = "./modules/app_load_balancer"
+
+  region        = var.region
+  cloudrun_name = module.frontend.service_name
+  domain_name   = "dev.waffaires.app"
+  dns_zone_name = "waffaires-app"
 }
 
 module "db_migration_job" {
