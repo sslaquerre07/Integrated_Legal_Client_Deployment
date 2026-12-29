@@ -1,7 +1,7 @@
 # Container images
 locals {
-  frontend_image = "us-west1-docker.pkg.dev/integrated-legal-client-portal/application-images-fe-and-be/frontend:0698ce0cb272cdda4347f628a2528f1c349431b0"
-  backend_image  = "us-west1-docker.pkg.dev/integrated-legal-client-portal/application-images-fe-and-be/backend:0698ce0cb272cdda4347f628a2528f1c349431b0"
+  frontend_image = "us-west1-docker.pkg.dev/integrated-legal-client-portal/application-images-fe-and-be/frontend:15176abbd6bc09ac200a7d253abfc0fef6b59df5"
+  backend_image  = "us-west1-docker.pkg.dev/integrated-legal-client-portal/application-images-fe-and-be/backend:15176abbd6bc09ac200a7d253abfc0fef6b59df5"
 }
 
 # Network and data services
