@@ -6,9 +6,12 @@ locals {
 
 # Network and data services
 module "cloud_vpc" {
-  source     = "./modules/cloud_network"
-  project_id = var.project_id
-  region     = var.region
+  source       = "./modules/cloud_network"
+  project_id   = var.project_id
+  region       = var.region
+  network_name = "cloud-run-vpc"
+  subnet_name  = "cloud-run-subnet"
+  subnet_cidr  = "10.10.0.0/24"
 }
 module "cloud_sql" {
   source                = "./modules/cloud-sql"
@@ -17,9 +20,9 @@ module "cloud_sql" {
   vpc_network_self_link = module.cloud_vpc.network_self_link
 }
 module "cloud_storage" {
-  source     = "./modules/storage"
-  project_id = var.project_id
-  region     = var.region
+  source      = "./modules/storage"
+  project_id  = var.project_id
+  region      = var.region
   environment = "dev"
 }
 
@@ -57,7 +60,7 @@ module "backend" {
   env_vars = [
     { name = "DATABASE_URL", value = "postgresql://ilcp_user@${module.cloud_sql.private_ip_address}:5432/dev" },
     { name = "GCP_PROJECT_ID", value = var.project_id },
-    { name = "STORAGE_BUCKET_NAME", value = module.cloud_storage.ids["dev"] }
+    { name = "STORAGE_BUCKET_NAME", value = module.cloud_storage.id }
   ]
   env_secret_vars = [
     {
@@ -135,7 +138,7 @@ resource "google_secret_manager_secret_iam_member" "migration_db_password" {
   member    = "serviceAccount:${google_service_account.migration_job.email}"
 }
 resource "google_storage_bucket_iam_member" "backend_storage_object_user" {
-  bucket = module.cloud_storage.ids["dev"]
+  bucket = module.cloud_storage.id
   role   = "roles/storage.objectUser"
   member = "serviceAccount:${module.backend.service_account_email}"
 }

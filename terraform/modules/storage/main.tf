@@ -1,9 +1,10 @@
 locals {
-  is_prod = var.environment == "prod"
+  is_prod     = contains(["prd", "prod"], var.environment)
   bucket_name = "ilcp-${var.environment}-bucket"
 }
 
 resource "google_storage_bucket" "cloud_storage" {
+  for_each                    = toset([var.environment])
   name                        = local.bucket_name
   storage_class               = "STANDARD"
   location                    = var.region

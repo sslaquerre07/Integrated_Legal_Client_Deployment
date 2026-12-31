@@ -8,5 +8,5 @@ variable "region" {
 }
 variable "environment" {
   description = "Environment of the bucket"
-  type = string
+  type        = string
 }

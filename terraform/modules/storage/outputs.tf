@@ -1,4 +1,4 @@
-output "ids" {
-  description = "The IDs of the cloud storage resources."
-  value       = { for suffix, bucket in google_storage_bucket.cloud_storage : suffix => bucket.name }
+output "id" {
+  description = "The ID of the cloud storage resource for the environment."
+  value       = google_storage_bucket.cloud_storage[var.environment].name
 }
