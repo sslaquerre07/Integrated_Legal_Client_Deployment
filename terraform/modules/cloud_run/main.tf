@@ -20,10 +20,11 @@ locals {
 
 
 resource "google_cloud_run_v2_service" "cloud_run" {
-  name     = var.service_name
-  project  = var.project_id
-  location = var.region
-  ingress  = var.ingress
+  name                = var.service_name
+  project             = var.project_id
+  location            = var.region
+  ingress             = var.ingress
+  deletion_protection = false
 
   template {
     service_account = module.service_account.email
