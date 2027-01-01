@@ -18,6 +18,7 @@ module "cloud_sql" {
   project_id            = var.project_id
   region                = var.region
   vpc_network_self_link = module.cloud_vpc.network_self_link
+  db_password_secret_name = "DB_PASSWORD"
 }
 module "cloud_storage" {
   source      = "./modules/storage"
