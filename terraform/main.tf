@@ -43,7 +43,7 @@ module "frontend" {
   ]
 
   vpc_network    = "projects/${var.project_id}/global/networks/${module.cloud_vpc.vpc_name}"
-  vpc_subnetwork = module.cloud_vpc.subnets["${var.region}/cloud-run-subnet"]["name"]
+  vpc_subnetwork = module.cloud_vpc.subnet_name
 
   members = ["allUsers"]
 }
@@ -78,7 +78,7 @@ module "backend" {
   ]
 
   vpc_network    = "projects/${var.project_id}/global/networks/${module.cloud_vpc.vpc_name}"
-  vpc_subnetwork = module.cloud_vpc.subnets["${var.region}/cloud-run-subnet"]["name"]
+  vpc_subnetwork = module.cloud_vpc.subnet_name
 }
 
 module "app_load_balancer" {
@@ -101,7 +101,7 @@ module "db_migration_job" {
 
   vpc_access = {
     network    = "projects/${var.project_id}/global/networks/${module.cloud_vpc.vpc_name}"
-    subnetwork = module.cloud_vpc.subnets["${var.region}/cloud-run-subnet"]["name"]
+    subnetwork = module.cloud_vpc.subnet_name
     egress     = "ALL_TRAFFIC"
   }
 
