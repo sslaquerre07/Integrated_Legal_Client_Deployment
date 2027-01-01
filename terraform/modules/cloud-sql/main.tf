@@ -22,10 +22,10 @@ resource "google_service_networking_connection" "private_vpc_connection" {
 
 # Instance for PostgreSQL database
 resource "google_sql_database_instance" "postgresql_instance" {
-  project             = var.project_id
-  name                = "ilcp-${var.environment}-postgresql-instance"
-  database_version    = "POSTGRES_16"
-  region              = var.region
+  project          = var.project_id
+  name             = "ilcp-${var.environment}-postgresql-instance"
+  database_version = "POSTGRES_16"
+  region           = var.region
 
   settings {
     edition = "ENTERPRISE"
