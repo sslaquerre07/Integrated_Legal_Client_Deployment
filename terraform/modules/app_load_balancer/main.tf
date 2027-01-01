@@ -1,7 +1,7 @@
-# Network endpoint group that allows a connection directly between from the
-# load balancer to the cloud run service
+# Serverless network endpoint group and backend
 resource "google_compute_region_network_endpoint_group" "cloudrun_neg" {
-  name                  = "cloudrun-neg"
+  project               = var.project_id
+  name                  = "${var.name_prefix}-cloudrun-neg"
   region                = var.region
   network_endpoint_type = "SERVERLESS"
 
@@ -11,7 +11,8 @@ resource "google_compute_region_network_endpoint_group" "cloudrun_neg" {
 }
 
 resource "google_compute_backend_service" "cloudrun" {
-  name                  = "cloudrun-backend-service"
+  project               = var.project_id
+  name                  = "${var.name_prefix}-cloudrun-backend-service"
   load_balancing_scheme = "EXTERNAL"
   protocol              = "HTTP"
 
@@ -20,20 +21,19 @@ resource "google_compute_backend_service" "cloudrun" {
   }
 }
 
-resource "google_compute_url_map" "url_map" {
-  name            = "url-map"
-  default_service = google_compute_backend_service.cloudrun.id
-}
-
+# Global address and DNS
 resource "google_compute_global_address" "lb_ip" {
-  name = "lb-ip"
+  project = var.project_id
+  name    = "${var.name_prefix}-lb-ip"
 }
 
 data "google_dns_managed_zone" "existing" {
-  name = var.dns_zone_name
+  project = var.project_id
+  name    = var.dns_zone_name
 }
 
 resource "google_dns_record_set" "load_balancer" {
+  project      = var.project_id
   managed_zone = data.google_dns_managed_zone.existing.name
   name         = "${var.domain_name}."
   type         = "A"
@@ -41,42 +41,59 @@ resource "google_dns_record_set" "load_balancer" {
   rrdatas      = [google_compute_global_address.lb_ip.address]
 }
 
-# HTTPS Setup
+# HTTPS routing
+resource "google_compute_url_map" "url_map" {
+  project         = var.project_id
+  name            = "${var.name_prefix}-url-map"
+  default_service = google_compute_backend_service.cloudrun.id
+}
+
 resource "google_compute_managed_ssl_certificate" "ssl_cert" {
-  name = "ssl-cert"
+  project = var.project_id
+  name    = "${var.name_prefix}-ssl-cert"
+
   managed {
     domains = [var.domain_name]
   }
 
   depends_on = [google_dns_record_set.load_balancer]
 }
+
 resource "google_compute_target_https_proxy" "https_proxy" {
-  name             = "https-proxy"
+  project          = var.project_id
+  name             = "${var.name_prefix}-https-proxy"
   url_map          = google_compute_url_map.url_map.id
   ssl_certificates = [google_compute_managed_ssl_certificate.ssl_cert.id]
 }
+
 resource "google_compute_global_forwarding_rule" "https_rule" {
-  name       = "https-forwarding-rule"
+  project    = var.project_id
+  name       = "${var.name_prefix}-https-forwarding-rule"
   ip_address = google_compute_global_address.lb_ip.address
   target     = google_compute_target_https_proxy.https_proxy.id
   port_range = "443"
 }
 
-# HTTP Redirect
+# HTTP-to-HTTPS redirect
 resource "google_compute_url_map" "http_redirect" {
-  name = "http-redirect"
+  project = var.project_id
+  name    = "${var.name_prefix}-http-redirect"
 
   default_url_redirect {
     https_redirect = true
     strip_query    = false
   }
 }
+
 resource "google_compute_target_http_proxy" "http_proxy_redirect" {
-  name    = "http-proxy-redirect"
+  project = var.project_id
+  name    = "${var.name_prefix}-http-proxy-redirect"
   url_map = google_compute_url_map.http_redirect.id
 }
+
 resource "google_compute_global_forwarding_rule" "http_rule" {
-  name       = "http-forwarding-rule"
+  project    = var.project_id
+  name       = "${var.name_prefix}-http-forwarding-rule"
   ip_address = google_compute_global_address.lb_ip.address
   target     = google_compute_target_http_proxy.http_proxy_redirect.id
   port_range = "80"

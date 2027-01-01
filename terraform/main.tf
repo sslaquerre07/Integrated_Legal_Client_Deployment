@@ -14,10 +14,11 @@ module "cloud_vpc" {
   subnet_cidr  = "10.10.0.0/24"
 }
 module "cloud_sql" {
-  source                = "./modules/cloud-sql"
-  project_id            = var.project_id
-  region                = var.region
-  vpc_network_self_link = module.cloud_vpc.network_self_link
+  source                  = "./modules/cloud-sql"
+  project_id              = var.project_id
+  region                  = var.region
+  environment             = "dev"
+  vpc_network_self_link   = module.cloud_vpc.network_self_link
   db_password_secret_name = "DB_PASSWORD"
 }
 module "cloud_storage" {
@@ -85,6 +86,8 @@ module "app_load_balancer" {
   source = "./modules/app_load_balancer"
 
   region        = var.region
+  project_id    = var.project_id
+  name_prefix   = "dev"
   cloudrun_name = module.frontend.service_name
   domain_name   = "dev.waffaires.app"
   dns_zone_name = "waffaires-app"

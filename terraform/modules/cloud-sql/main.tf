@@ -7,7 +7,7 @@ data "google_secret_manager_secret_version" "db_password" {
 
 # Create a private IP range for the Cloud SQL instance to use.
 resource "google_compute_global_address" "private_ip_range" {
-  name          = "ilcp-cloud-sql-private-ip-range"
+  name          = "ilcp-${var.environment}-cloud-sql-private-ip-range"
   project       = var.project_id
   purpose       = "VPC_PEERING"
   address_type  = "INTERNAL"
@@ -23,7 +23,7 @@ resource "google_service_networking_connection" "private_vpc_connection" {
 # Instance for PostgreSQL database
 resource "google_sql_database_instance" "postgresql_instance" {
   project          = var.project_id
-  name             = "ilcp-postgresql-instance"
+  name             = "ilcp-${var.environment}-postgresql-instance"
   database_version = "POSTGRES_16"
   region           = var.region
 

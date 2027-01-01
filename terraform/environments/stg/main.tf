@@ -1,7 +1,7 @@
 # Container images
 locals {
-  frontend_image = "us-west1-docker.pkg.dev/integrated-legal-client-portal/application-images-fe-and-be/frontend:bc406c21a489aec89cbe387a7a1218ef79134c62"
-  backend_image  = "us-west1-docker.pkg.dev/integrated-legal-client-portal/application-images-fe-and-be/backend:bc406c21a489aec89cbe387a7a1218ef79134c62"
+  frontend_image          = "us-west1-docker.pkg.dev/integrated-legal-client-portal/application-images-fe-and-be/frontend:bc406c21a489aec89cbe387a7a1218ef79134c62"
+  backend_image           = "us-west1-docker.pkg.dev/integrated-legal-client-portal/application-images-fe-and-be/backend:bc406c21a489aec89cbe387a7a1218ef79134c62"
   db_password_secret_name = "STG_DB_PASSWORD"
 }
 
@@ -15,11 +15,23 @@ module "cloud_vpc" {
   subnet_cidr  = "10.10.1.0/24"
 }
 
+module "app_load_balancer" {
+  source = "../../modules/app_load_balancer"
+
+  region        = var.region
+  project_id    = var.project_id
+  name_prefix   = "stg"
+  cloudrun_name = module.frontend.service_name
+  domain_name   = "stg.waffaires.app"
+  dns_zone_name = "waffaires-app"
+}
+
 module "cloud_sql" {
-  source                = "../../modules/cloud-sql"
-  project_id            = var.project_id
-  region                = var.region
-  vpc_network_self_link = module.cloud_vpc.network_self_link
+  source                  = "../../modules/cloud-sql"
+  project_id              = var.project_id
+  region                  = var.region
+  environment             = "stg"
+  vpc_network_self_link   = module.cloud_vpc.network_self_link
   db_password_secret_name = local.db_password_secret_name
 }
 
