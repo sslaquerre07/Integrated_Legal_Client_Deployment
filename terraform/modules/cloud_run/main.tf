@@ -18,17 +18,6 @@ locals {
   ])
 }
 
-resource "google_secret_manager_secret_iam_member" "secret_accessor" {
-  for_each = {
-    for secret in local.secret_env_vars :
-    "${secret.env_name}-${secret.secret_name}" => secret
-  }
-
-  project   = var.project_id
-  secret_id = each.value.secret_name
-  role      = "roles/secretmanager.secretAccessor"
-  member    = "serviceAccount:${module.service_account.email}"
-}
 
 resource "google_cloud_run_v2_service" "cloud_run" {
   name     = var.service_name
@@ -84,6 +73,17 @@ resource "google_cloud_run_v2_service" "cloud_run" {
   ]
 }
 
+resource "google_secret_manager_secret_iam_member" "secret_accessor" {
+  for_each = {
+    for secret in local.secret_env_vars :
+    "${secret.env_name}-${secret.secret_name}" => secret
+  }
+
+  project   = var.project_id
+  secret_id = each.value.secret_name
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${module.service_account.email}"
+}
 resource "google_cloud_run_v2_service_iam_member" "cloud_run_member" {
   for_each = toset(var.members)
 

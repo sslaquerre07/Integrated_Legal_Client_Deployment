@@ -1,0 +1,109 @@
+name: Terraform PR Plans
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/terraform-pr.yml"
+      - ".github/workflows/terraform-deploy.yml"
+      - "terraform/environments/stg/**"
+      - "terraform/environments/prd/**"
+      - "terraform/modules/**"
+
+permissions:
+  id-token: write
+  contents: read
+  pull-requests: write
+
+jobs:
+  detect-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      stg_changed: ${{ steps.changes.outputs.stg_changed }}
+      prd_changed: ${{ steps.changes.outputs.prd_changed }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect Terraform changes
+        id: changes
+        shell: bash
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          changed_files="$(git diff --name-only "$PR_BASE_SHA" "$PR_HEAD_SHA")"
+
+          stg_changed=false
+          prd_changed=false
+
+          if grep -Eq '^terraform/(environments/stg/|modules/)' <<< "$changed_files"; then
+            stg_changed=true
+          fi
+          if grep -Eq '^terraform/(environments/prd/|modules/)' <<< "$changed_files"; then
+            prd_changed=true
+          fi
+
+          echo "stg_changed=$stg_changed" >> "$GITHUB_OUTPUT"
+          echo "prd_changed=$prd_changed" >> "$GITHUB_OUTPUT"
+
+  plan-stg:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.stg_changed == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@v2
+        with:
+          create_credentials_file: true
+          workload_identity_provider: projects/1016575016586/locations/global/workloadIdentityPools/cicd-pool/providers/github-provider
+          service_account: cicd-service-account@integrated-legal-client-portal.iam.gserviceaccount.com
+      - name: Terraform Format
+        run: terraform fmt -check -recursive
+        working-directory: terraform
+      - name: Terraform Init
+        run: terraform init
+        working-directory: terraform/environments/stg
+      - name: Terraform Validate
+        run: terraform validate
+        working-directory: terraform/environments/stg
+      - name: Terraform Plan
+        run: terraform plan -no-color -input=false
+        env:
+          TF_VAR_project_id: ${{ vars.GCP_PROJECT_ID }}
+        working-directory: terraform/environments/stg
+
+  plan-prd:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.prd_changed == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@v2
+        with:
+          create_credentials_file: true
+          workload_identity_provider: projects/1016575016586/locations/global/workloadIdentityPools/cicd-pool/providers/github-provider
+          service_account: cicd-service-account@integrated-legal-client-portal.iam.gserviceaccount.com
+      - name: Terraform Format
+        run: terraform fmt -check -recursive
+        working-directory: terraform
+      - name: Terraform Init
+        run: terraform init
+        working-directory: terraform/environments/prd
+      - name: Terraform Validate
+        run: terraform validate
+        working-directory: terraform/environments/prd
+      - name: Terraform Plan
+        run: terraform plan -no-color -input=false
+        env:
+          TF_VAR_project_id: ${{ vars.GCP_PROJECT_ID }}
+        working-directory: terraform/environments/prd

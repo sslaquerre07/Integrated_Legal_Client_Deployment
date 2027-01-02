@@ -1,13 +1,13 @@
 # Read the password from Secret Manager for the Cloud SQL user.
 data "google_secret_manager_secret_version" "db_password" {
   project = var.project_id
-  secret  = "DB_PASSWORD"
+  secret  = var.db_password_secret_name
   version = "latest"
 }
 
 # Create a private IP range for the Cloud SQL instance to use.
 resource "google_compute_global_address" "private_ip_range" {
-  name          = "ilcp-cloud-sql-private-ip-range"
+  name          = "ilcp-${var.environment}-cloud-sql-private-ip-range"
   project       = var.project_id
   purpose       = "VPC_PEERING"
   address_type  = "INTERNAL"
@@ -22,7 +22,8 @@ resource "google_service_networking_connection" "private_vpc_connection" {
 
 # Instance for PostgreSQL database
 resource "google_sql_database_instance" "postgresql_instance" {
-  name             = "ilcp-postgresql-instance"
+  project          = var.project_id
+  name             = "ilcp-${var.environment}-postgresql-instance"
   database_version = "POSTGRES_16"
   region           = var.region
 
@@ -46,12 +47,14 @@ resource "google_sql_database_instance" "postgresql_instance" {
 
 # Creating a dev database in the PostgreSQL instance
 resource "google_sql_database" "dev_database" {
+  project  = var.project_id
   name     = "dev"
   instance = google_sql_database_instance.postgresql_instance.name
 }
 
 # Creating a user for the databases
 resource "google_sql_user" "db_user" {
+  project  = var.project_id
   name     = "ilcp_user"
   instance = google_sql_database_instance.postgresql_instance.name
   password = data.google_secret_manager_secret_version.db_password.secret_data

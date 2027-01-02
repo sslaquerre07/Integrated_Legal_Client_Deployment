@@ -1,0 +1,186 @@
+name: Terraform Deployment
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/terraform-deploy.yml"
+      - ".github/workflows/terraform-pr.yml"
+      - "terraform/environments/stg/**"
+      - "terraform/environments/prd/**"
+      - "terraform/modules/**"
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  detect-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      stg_changed: ${{ steps.changes.outputs.stg_changed }}
+      prd_changed: ${{ steps.changes.outputs.prd_changed }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect Terraform changes
+        id: changes
+        shell: bash
+        env:
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          PUSH_SHA: ${{ github.sha }}
+        run: |
+          if [[ "$PUSH_BEFORE_SHA" =~ ^0+$ ]]; then
+            changed_files="$(git diff-tree --no-commit-id --name-only -r "$PUSH_SHA")"
+          else
+            changed_files="$(git diff --name-only "$PUSH_BEFORE_SHA" "$PUSH_SHA")"
+          fi
+
+          stg_changed=false
+          prd_changed=false
+
+          if grep -Eq '^terraform/(environments/stg/|modules/)' <<< "$changed_files"; then
+            stg_changed=true
+          fi
+          if grep -Eq '^terraform/(environments/prd/|modules/)' <<< "$changed_files"; then
+            prd_changed=true
+          fi
+
+          echo "stg_changed=$stg_changed" >> "$GITHUB_OUTPUT"
+          echo "prd_changed=$prd_changed" >> "$GITHUB_OUTPUT"
+
+  plan-stg:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.stg_changed == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@v2
+        with:
+          create_credentials_file: true
+          workload_identity_provider: projects/1016575016586/locations/global/workloadIdentityPools/cicd-pool/providers/github-provider
+          service_account: cicd-service-account@integrated-legal-client-portal.iam.gserviceaccount.com
+      - name: Terraform Init
+        run: terraform init
+        working-directory: terraform/environments/stg
+      - name: Terraform Validate
+        run: terraform validate
+        working-directory: terraform/environments/stg
+      - name: Terraform Plan
+        run: terraform plan -no-color -input=false -out=tfplan
+        env:
+          TF_VAR_project_id: ${{ vars.GCP_PROJECT_ID }}
+        working-directory: terraform/environments/stg
+      - name: Upload staging plan
+        uses: actions/upload-artifact@v4
+        with:
+          name: stg-tfplan
+          path: terraform/environments/stg/tfplan
+          if-no-files-found: error
+
+  plan-prd:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.prd_changed == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@v2
+        with:
+          create_credentials_file: true
+          workload_identity_provider: projects/1016575016586/locations/global/workloadIdentityPools/cicd-pool/providers/github-provider
+          service_account: cicd-service-account@integrated-legal-client-portal.iam.gserviceaccount.com
+      - name: Terraform Init
+        run: terraform init
+        working-directory: terraform/environments/prd
+      - name: Terraform Validate
+        run: terraform validate
+        working-directory: terraform/environments/prd
+      - name: Terraform Plan
+        run: terraform plan -no-color -input=false -out=tfplan
+        env:
+          TF_VAR_project_id: ${{ vars.GCP_PROJECT_ID }}
+        working-directory: terraform/environments/prd
+      - name: Upload production plan
+        uses: actions/upload-artifact@v4
+        with:
+          name: prd-tfplan
+          path: terraform/environments/prd/tfplan
+          if-no-files-found: error
+
+  apply-stg:
+    needs:
+      - detect-changes
+      - plan-stg
+    if: needs.detect-changes.outputs.stg_changed == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@v2
+        with:
+          create_credentials_file: true
+          workload_identity_provider: projects/1016575016586/locations/global/workloadIdentityPools/cicd-pool/providers/github-provider
+          service_account: cicd-service-account@integrated-legal-client-portal.iam.gserviceaccount.com
+      - name: Download staging plan
+        uses: actions/download-artifact@v4
+        with:
+          name: stg-tfplan
+          path: terraform/environments/stg
+      - name: Terraform Init
+        run: terraform init
+        working-directory: terraform/environments/stg
+      - name: Terraform Apply
+        run: terraform apply -auto-approve tfplan
+        working-directory: terraform/environments/stg
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+      - name: Run Database Migrations
+        run: |
+          gcloud run jobs execute db-migrate-stg \
+            --region=us-west1 \
+            --wait
+
+  apply-prd:
+    needs:
+      - detect-changes
+      - plan-prd
+    if: needs.detect-changes.outputs.prd_changed == 'true'
+    runs-on: ubuntu-latest
+    environment: prd
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@v2
+        with:
+          create_credentials_file: true
+          workload_identity_provider: projects/1016575016586/locations/global/workloadIdentityPools/cicd-pool/providers/github-provider
+          service_account: cicd-service-account@integrated-legal-client-portal.iam.gserviceaccount.com
+      - name: Download production plan
+        uses: actions/download-artifact@v4
+        with:
+          name: prd-tfplan
+          path: terraform/environments/prd
+      - name: Terraform Init
+        run: terraform init
+        working-directory: terraform/environments/prd
+      - name: Terraform Apply
+        run: terraform apply -auto-approve tfplan
+        working-directory: terraform/environments/prd

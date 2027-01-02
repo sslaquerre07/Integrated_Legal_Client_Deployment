@@ -1,6 +1,6 @@
 terraform {
   backend "gcs" {
     bucket = "integrated-legal-client-portal-tfstate"
-    prefix = "terraform/state"
+    prefix = "terraform/state/stg"
   }
 }
